@@ -1,0 +1,87 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  password   String
+  name       String
+  role       String   @default("MAHASISWA") // ADMIN, DOSEN, MAHASISWA
+  identityId String   @unique // NIM for Mahasiswa, NIDN for Dosen
+  
+  // Relations
+  attendances Attendance[]
+  coursesTaught Course[]
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  
+  // Relations
+  dosenId     String
+  dosen       User     @relation(fields: [dosenId], references: [id])
+  sessions    ClassSession[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ClassSession {
+  id          String   @id @default(uuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id])
+  
+  date        DateTime
+  startTime   DateTime
+  endTime     DateTime
+  
+  // For Geo-fencing & QR
+  qrCodeToken String?  @unique
+  latitude    Float?
+  longitude   Float?
+  radius      Int?     // Allowed radius in meters
+  
+  isActive    Boolean  @default(false)
+  
+  attendances Attendance[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Attendance {
+  id          String   @id @default(uuid())
+  sessionId   String
+  session     ClassSession @relation(fields: [sessionId], references: [id])
+  
+  mahasiswaId String
+  mahasiswa   User     @relation(fields: [mahasiswaId], references: [id])
+  
+  status      String   @default("HADIR") // HADIR, ALFA, IZIN, SAKIT
+  method      String   // QR_CODE, GPS, MANUAL
+  
+  // Store location at time of check-in if GPS used
+  latitude    Float?
+  longitude   Float?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([sessionId, mahasiswaId])
+}
